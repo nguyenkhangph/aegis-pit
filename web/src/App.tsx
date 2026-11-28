@@ -148,6 +148,7 @@ export default function App() {
           {chain ? <>Onyx testnet, block {chain.block.toLocaleString()}</> : chainError ? "Onyx unreachable" : "Connecting to Onyx"}
         </p>
         <nav className="toplinks">
+          {!/\/v[12]$/.test(LIVE_REALM) && <a href={gnoweb("register")} target="_blank" rel="noreferrer">Bring your fighter</a>}
           <a href={gnoweb()} target="_blank" rel="noreferrer">Realm on gnoweb</a>
           <a href={REPO} target="_blank" rel="noreferrer">Source</a>
         </nav>
