@@ -540,3 +540,59 @@ func SlashNoReveal(cur realm, matchID int) {
 // Read helpers
 func MatchStatus(matchID int) string { return getMatch(matchID).Status }
 func MatchWinner(matchID int) int    { return getMatch(matchID).Winner }
+
+// ======================= Read helpers for bots =======================
+// Plain strings so any agent can read them with one gno_eval / vm/qeval.
+
+// OpenMatches lists matches waiting for an opponent as "id:fighterA", comma-separated.
+func OpenMatches() string {
+	out := ""
+	matches.Iterate("", "", func(k string, v any) bool {
+		m := v.(*Match)
+		if m.Status == StatusOpen {
+			if out != "" {
+				out += ","
+			}
+			out += itoa(m.ID) + ":" + itoa(m.A)
+		}
+		return false
+	})
+	return out
+}
+
+// MatchState is "status|A|B|ranked|bond|commitDeadline|revealDeadline|committedA|committedB|revealedA|revealedB|height".
+func MatchState(matchID int) string {
+	m := getMatch(matchID)
+	b := func(x bool) string {
+		if x {
+			return "1"
+		}
+		return "0"
+	}
+	return m.Status + "|" + itoa(m.A) + "|" + itoa(m.B) + "|" + b(m.Ranked) + "|" + strconv.FormatInt(m.Bond, 10) + "|" +
+		strconv.FormatInt(m.CommitDeadline, 10) + "|" + strconv.FormatInt(m.RevealDeadline, 10) + "|" +
+		b(m.CommitA != "") + "|" + b(m.CommitB != "") + "|" + b(m.MovesA != "") + "|" + b(m.MovesB != "") + "|" +
+		strconv.FormatInt(height(), 10)
+}
+
+// LiveMatchesOf lists live match IDs a fighter is in, comma-separated.
+func LiveMatchesOf(fighterID int) string {
+	out := ""
+	matches.Iterate("", "", func(k string, v any) bool {
+		m := v.(*Match)
+		if m.Status == StatusLive && (m.A == fighterID || m.B == fighterID) {
+			if out != "" {
+				out += ","
+			}
+			out += itoa(m.ID)
+		}
+		return false
+	})
+	return out
+}
+
+// FighterInfo is "name|pkgPath|strike/guard/feint".
+func FighterInfo(fighterID int) string {
+	f := getFighter(fighterID)
+	return f.Name + "|" + f.PkgPath + "|" + f.Style.String()
+}

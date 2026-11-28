@@ -348,3 +348,23 @@ func TestOddsAndVerify(cur realm, t *testing.T) {
 	uassert.False(t, strings.Contains(v, "❌"), "every commitment checks out")
 	uassert.True(t, strings.Contains(Render("fighters"), "2/6/2"), "fighters page lists styles")
 }
+
+func TestBotHelpersAndRegisterPage(cur realm, t *testing.T) {
+	fa, fb := setupFighters(cur)
+	testing.SetRealm(testing.NewUserRealm(alice))
+	testing.SetOriginSend(chain.Coins{{"ugnot", 1000}})
+	mid := CreateMatch(cross(cur), fa, true)
+	testing.SetOriginSend(chain.Coins{})
+
+	uassert.True(t, strings.Contains(OpenMatches(), itoa(mid)+":"+itoa(fa)), "open match listed")
+	uassert.True(t, strings.HasPrefix(MatchState(mid), "open|"), "state starts with status")
+	uassert.True(t, strings.Contains(Render("register"), "Match "+itoa(mid)), "register page lists open challenge")
+	uassert.True(t, strings.HasPrefix(FighterInfo(fb), "Viper|"), "fighter info")
+
+	testing.SetRealm(testing.NewUserRealm(bob))
+	testing.SetOriginSend(chain.Coins{{"ugnot", 1000}})
+	JoinMatch(cross(cur), mid, fb)
+	testing.SetOriginSend(chain.Coins{})
+	uassert.False(t, strings.Contains(OpenMatches(), itoa(mid)+":"), "joined match no longer open")
+	uassert.True(t, strings.Contains(","+LiveMatchesOf(fb)+",", ","+itoa(mid)+","), "live match listed for fighter B")
+}

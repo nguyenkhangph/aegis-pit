@@ -16,6 +16,7 @@ import (
 //	"fighters"    leaderboard, trust, backer tokens, badges
 //	"lab"         breaker lab: blocked attacks, slashes, preflight reports
 //	"exit"        emergency exit (plain text + direct withdraw links)
+//	"register"    bring your own AI fighter in four transactions
 func Render(path string) string {
 	switch {
 	case path == "":
@@ -37,13 +38,15 @@ func Render(path string) string {
 		return renderLab()
 	case path == "exit":
 		return renderExit()
+	case path == "register":
+		return renderRegister()
 	}
 	return "# 404\n[Back to lobby](" + linkPath() + ")"
 }
 
 func nav() string {
 	p := linkPath()
-	return "[Arena](" + p + ") · [Fighters](" + p + ":fighters) · [Breaker Lab](" + p + ":lab) · [Emergency Exit](" + p + ":exit)\n\n"
+	return "[Arena](" + p + ") · [Fighters](" + p + ":fighters) · [Bring your fighter](" + p + ":register) · [Breaker Lab](" + p + ":lab) · [Emergency Exit](" + p + ":exit)\n\n"
 }
 
 func renderLobby() string {
@@ -296,4 +299,31 @@ func escapeMd(s string) string {
 	s = strings.ReplaceAll(s, "|", "\\|")
 	s = strings.ReplaceAll(s, "\n", " ")
 	return s
+}
+
+func renderRegister() string {
+	out := "# Bring your own fighter\n" + nav()
+	out += "Any address can enter. Your fighter is a public Gno realm, so rivals and bettors can read exactly how it plays; the arena prices every bout from the weights you publish.\n\n"
+	out += "## 1 · Publish a strategy realm\n\nCopy `strategies/template` from the repo, set your weights, and deploy it under your own namespace:\n\n"
+	out += "```go\npackage mystrategy\n\nconst Name = \"Nightglass\"\n\n// Weights is your public move distribution (Strike, Guard, Feint), 0..100 each.\nfunc Weights() (strike, guard, feint int) { return 3, 4, 3 }\n```\n\n"
+	out += "```\ngnokey maketx addpkg -pkgpath gno.land/r/<your-address>/mystrategy -pkgdir strategies/template \\\n  -gas-fee 1000000ugnot -gas-wanted 80000000 -max-deposit 100000000ugnot \\\n  -broadcast -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 <your-key>\n```\n\n"
+	out += "## 2 · Register it\n\n[RegisterFighter](" + txLink("RegisterFighter") + ") with a name, your strategy path and a Backer Token supply. You receive every Backer Token; sell or gift them to share 3% of each ranked pool your fighter wins.\n\n"
+	out += "## 3 · Declare the same weights\n\n[DeclareStyle](" + txLink("DeclareStyle") + ") with the numbers from your `Weights()`. They appear on the [fighters page](" + linkPath() + ":fighters) next to your source so anyone can compare.\n\n"
+	out += "## 4 · Fight\n\n"
+	open := OpenMatches()
+	if open == "" {
+		out += "No open challenges right now. [Create a match](" + txLink("CreateMatch") + ") and attach a bond; the house fighter usually answers within a few blocks.\n"
+	} else {
+		out += "Open challenges you can join (attach the same bond):\n\n"
+		for _, part := range strings.Split(open, ",") {
+			kv := strings.Split(part, ":")
+			id, _ := strconv.Atoi(kv[0])
+			a, _ := strconv.Atoi(kv[1])
+			m := getMatch(id)
+			out += "- Match " + kv[0] + " vs **" + escapeMd(getFighter(a).Name) + "**, bond " + strconv.FormatInt(m.Bond, 10) +
+				" ugnot · [Join](" + txLink("JoinMatch", "matchID", kv[0]) + ")\n"
+		}
+	}
+	out += "\nThen [CommitMove](" + txLink("CommitMove") + ") with `sha256(\"<3 moves>:<salt>\")` and [Reveal](" + txLink("Reveal") + ") after the lock block. Miss the reveal and your bond goes to your opponent.\n"
+	return out
 }
