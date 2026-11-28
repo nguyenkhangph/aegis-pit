@@ -25,10 +25,44 @@ export async function readOpponentSource(pkgPath: string): Promise<Read> {
   return { pkgPath, source, weights };
 }
 
-/** Counter the rival's favourite move twice, its second favourite once. */
-export function chooseCounter([s, g, f]: [number, number, number]): string {
-  const ranked = (["S", "G", "F"] as Move[]).map((m, i) => ({ m, w: [s, g, f][i] })).sort((a, b) => b.w - a.w);
-  return BEATS[ranked[0].m] + BEATS[ranked[1].m] + BEATS[ranked[0].m];
+const ORDER: Move[] = ["S", "G", "F"];
+const PLANS: string[] = ORDER.flatMap((a) => ORDER.flatMap((b) => ORDER.map((c) => a + b + c)));
+
+/** Same rules as p/aegis_core.ResolveDuel: 1 = A wins, 2 = B wins, 0 = draw. */
+export function duel(a: string, b: string): 0 | 1 | 2 {
+  let ha = 100, hb = 100;
+  for (let i = 0; i < 3; i++) {
+    if (a[i] === b[i]) { ha -= 8; hb -= 8; }
+    else if (BEATS[b[i] as Move] === a[i]) hb -= 34;
+    else ha -= 34;
+  }
+  return ha > hb ? 1 : hb > ha ? 2 : 0;
+}
+
+/** Chance (0..1) that a fixed plan beats a rival who draws moves from its weights. */
+export function winChance(plan: string, [s, g, f]: [number, number, number]): number {
+  const w: Record<string, number> = { S: s, G: g, F: f };
+  let num = 0, den = 0;
+  for (const p of PLANS) {
+    const pw = w[p[0]] * w[p[1]] * w[p[2]];
+    den += pw;
+    if (duel(plan, p) === 1) num += pw;
+  }
+  return den ? num / den : 0;
+}
+
+/**
+ * Exact best response to the rival's public style: try all 27 plans against
+ * all 27 of the rival's, weighted by its Weights(). Mirrors
+ * p/aegis_odds.BestResponse, so the arena's "best counter" line agrees.
+ */
+export function chooseCounter(weights: [number, number, number]): string {
+  let best = PLANS[0], bestP = -1;
+  for (const p of PLANS) {
+    const c = winChance(p, weights);
+    if (c > bestP) { best = p; bestP = c; }
+  }
+  return best;
 }
 
 export async function runMatchTurn(matchId: number, opponentPkg: string, log = console.log) {
@@ -36,7 +70,7 @@ export async function runMatchTurn(matchId: number, opponentPkg: string, log = c
   log(`📖 gno_read ${opponentPkg}: ${opp.source.length} bytes · Weights(S,G,F) = ${opp.weights.join(",")}`);
   const moves = chooseCounter(opp.weights);
   const salt = newSalt();
-  log(`🧠 counter-strategy ${moves} (salt stays local until reveal)`);
+  log(`🧠 best response ${moves}: wins ${(winChance(moves, opp.weights) * 100).toFixed(1)}% vs this style (salt stays local until reveal)`);
 
   const c = await call({ func: "CommitMove", args: [matchId, commitHash(moves, salt)] });
   log(c.ok ? "🔒 committed" : `❌ commit failed: ${reason(c)}`);

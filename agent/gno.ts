@@ -26,7 +26,7 @@ export const env = {
   gnomcp: process.env.GNOMCP_BIN ?? "gnomcp",
   gnomcpArgs: (process.env.GNOMCP_ARGS ?? "").split(" ").filter(Boolean),
   profile: process.env.GNOMCP_PROFILE ?? "testnet", // gnomcp's built-in testnet profile = onyx-1
-  realm: process.env.AEGIS_REALM ?? "gno.land/r/aegispit/aegis_pit/v2",
+  realm: process.env.AEGIS_REALM ?? "gno.land/r/aegispit/aegis_pit/v3",
   identity: (process.env.AGENT_IDENTITY ?? "session") as "session" | "agent",
   agentKey: process.env.GNOMCP_KEY ?? "default",
   master: process.env.MASTER_ADDRESS ?? "", // your PUBLIC g1… address (session mode)
