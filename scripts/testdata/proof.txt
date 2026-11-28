@@ -1,0 +1,15 @@
+aegis-proof v1
+realm=gno.land/r/aegispit/aegis_pit
+match=1
+commitA=38330a47053f78b88edcf573301d912976c616638d61a045cecab0e2d1ac98c5
+movesA=GSG
+saltA=alice-salt-2
+commitB=e091e6ed6ae27ef702340a5581bde65a7475d9dd06e7d89b921a36de22b6e04f
+movesB=SFG
+saltB=bob-salt-222
+styleA=2/6/2
+styleB=6/1/3
+oddsA=4865
+oddsDraw=2165
+oddsB=2970
+winner=1
