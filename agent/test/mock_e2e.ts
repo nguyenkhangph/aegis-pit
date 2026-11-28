@@ -28,5 +28,14 @@ await breakerDemo(log);
 const out = logs.join("\n");
 assert.match(out, /🔴 preflight/);
 assert.match(out, /refused ✔ +aegis: target not in allowlist/);
+logs.length = 0;
+const { tick, parseState } = await import("../house.ts");
+assert.equal(parseState("live|2|1|1|1000|500|530|0|0|0|0|120").commitDeadline, 500);
+await tick(log);
+const house = logs.join("\n");
+assert.match(house, /joined match 5/);
+assert.match(house, /committed best response to Viper \(66\.6% to win\)/);
+assert.match(house, /opened a new ranked challenge/);
+
 await close();
 console.log("mock e2e OK\n" + out.split("\n").slice(0, 6).join("\n"));
