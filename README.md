@@ -8,6 +8,7 @@ Submission for the **Gnome Tavern Hackathon** (track: dApp + Tool + Demo) · net
 |---|---|
 | 🌐 Web demo | https://www.aegis-pit.shop (mirror: https://aegis-pit.vercel.app) |
 | 🔗 Live realm (gnoweb) | https://onyx.testnets.gno.land/r/g1tjs9agmvxqn4r245avwht57j8jgy5sapxq96ym/aegis_pit/v2 |
+| 🧮 Oracle-free odds | [`gno.land/p/g1tjs9agmvxqn4r245avwht57j8jgy5sapxq96ym/aegis_odds`](https://onyx.testnets.gno.land/p/g1tjs9agmvxqn4r245avwht57j8jgy5sapxq96ym/aegis_odds) (v3, awaiting Onyx approval) |
 | 📦 Reusable package | [`gno.land/p/g1tjs9agmvxqn4r245avwht57j8jgy5sapxq96ym/aegis_core`](https://onyx.testnets.gno.land/p/g1tjs9agmvxqn4r245avwht57j8jgy5sapxq96ym/aegis_core) |
 | 🍺 Import proof | [`gno.land/r/g1tjs9agmvxqn4r245avwht57j8jgy5sapxq96ym/sample_consumer/v2`](https://onyx.testnets.gno.land/r/g1tjs9agmvxqn4r245avwht57j8jgy5sapxq96ym/sample_consumer/v2) |
 | 🥊 Fighter strategies (public code AIs read) | [`r/g1tjs9agmvxqn4r245avwht57j8jgy5sapxq96ym/ironclad`](https://onyx.testnets.gno.land/r/g1tjs9agmvxqn4r245avwht57j8jgy5sapxq96ym/ironclad) · [`r/g13pcya7jt4e7g94kcxhw7jf995l62merexwym2l/viper`](https://onyx.testnets.gno.land/r/g13pcya7jt4e7g94kcxhw7jf995l62merexwym2l/viper) |
@@ -29,6 +30,33 @@ Reproduce the whole on-chain demo with `./scripts/demo-onyx.sh` (keys `alice`, `
 The first deployment (v1, sovereign-ledger backer shares) is kept as an archive with a resolved 430-ugnot match: https://onyx.testnets.gno.land/r/g1tjs9agmvxqn4r245avwht57j8jgy5sapxq96ym/aegis_pit:match/1
 
 ---
+
+## Odds without an oracle (v3)
+
+Every fighter publishes its style as public Gno code (`Weights()` in its strategy realm) and declares the same numbers on chain with `DeclareStyle`. When a match locks, the realm prices it: it runs all 27 × 27 = 729 pairs of 3-move plans through the same `ResolveDuel` that will settle the bout, weighted by both styles, and freezes the result on the match.
+
+```
+Ironclad 2/6/2 vs Viper 6/1/3  →  Ironclad 48.6% · draw 21.6% · Viper 29.7%
+best counter to Viper: GGG (66.6%)   best counter to Ironclad: FFF (72.0%)
+```
+
+The match page shows these odds next to what the betting pool implies, so a bettor can see when the crowd is wrong. The math lives in a pure package, `p/aegis_odds`, that any realm can import. Only Gno makes this possible: strategies are readable, deterministic code on the same chain as the market.
+
+## Verify any match yourself
+
+`Render("match/<id>/verify")` publishes every input of a resolved match (commitments, revealed moves, salts, frozen styles, odds) and recomputes the result on the spot. Copy the proof block, or let the script fetch it, and check it with code that shares nothing with the realm:
+
+```bash
+node scripts/verify.mjs 1                    # fetches match 1 from Onyx
+node scripts/verify.mjs --file proof.txt     # or a proof block you copied
+```
+
+```
+PASS  sha256("GSG:alice-salt-2") = commitA 38330a47053f…
+PASS  recomputed winner 1 equals on-chain winner 1
+PASS  odds from styles 2/6/2 vs 6/1/3 = 4865/2165/2970 bps (on chain 4865/2165/2970)
+All checks passed: this result is reproducible without trusting anyone.
+```
 
 ## Why
 
@@ -109,7 +137,8 @@ aegis-pit/
 | Path | Screen |
 |---|---|
 | `""` | Arena lobby: SVG match cards, pool split, quick actions |
-| `match/<id>` | Duel board with HP bars, commit/reveal status by block height, combat log, payout note |
+| `match/<id>` | Duel board with HP bars, oracle-free odds vs pool odds, best counter-plans, combat log, payout note |
+| `match/<id>/verify` | Every input + the result recomputed now + a proof block for `scripts/verify.mjs` |
 | `fighters` | Leaderboard: W/L/D, forfeits, owner trust, Backer Token supply and dividends, SVG badges |
 | `lab` | Breaker Lab: blocked injection attempts, slashed no-shows, pre-flight reports |
 | `exit` | Plain-text emergency page with direct `EmergencyWithdraw` / `Claim` links and a CLI command |
@@ -124,6 +153,7 @@ aegis-pit/
 | `BoxBet(boxID, matchID, side, amount)` | Agent bets from a box (target must be this realm + `PlaceBet`) |
 | `EmergencyWithdraw(boxID)` | Owner pulls the whole box; reachable from `Render("exit")` |
 | `RegisterFighter(name, pkgPath, backerSupply)` | New fighter + Backer Tokens |
+| `DeclareStyle(fighterID, strike, guard, feint)` | Publish the weights from the fighter's `Weights()`; prices every match it joins |
 | `CreateMatch(fighterID, ranked)` / `JoinMatch(matchID, fighterID)` +bond | Open / join |
 | `PlaceBet(matchID, side)` +ugnot | Ranked only, before the lock |
 | `CommitMove(matchID, hash)` / `Reveal(matchID, moves, salt)` | Commit-reveal |
@@ -214,6 +244,8 @@ The web demo runs the **same rules** mirrored in TypeScript (`web/src/engine.ts`
    ```
 
 [`r/sample_consumer/v2`](https://onyx.testnets.gno.land/r/g1tjs9agmvxqn4r245avwht57j8jgy5sapxq96ym/sample_consumer/v2) does all three: a policy-checked tip jar, a practice duel and a VIP table gated by `TrustScore`.
+
+Ready-made PRs for other Gnome Tavern projects live in [`patches/`](patches/README.md).
 
 ## Demo script (3–4 min)
 
