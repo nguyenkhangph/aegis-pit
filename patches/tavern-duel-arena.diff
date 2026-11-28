@@ -1,0 +1,30 @@
+diff --git a/duels.gno b/duels.gno
+index 253bd1d..2d3a20b 100644
+--- a/duels.gno
++++ b/duels.gno
+@@ -28,10 +28,9 @@ import (
+ 	"chain/banker"
+ 	"chain/runtime"
+ 	"chain/runtime/unsafe"
+-	"crypto/sha256"
+-	"encoding/hex"
+ 	"strconv"
+ 
++	aegis "gno.land/p/g1tjs9agmvxqn4r245avwht57j8jgy5sapxq96ym/aegis_core"
+ 	"gno.land/p/jeronimoalbi/mdform/v0"
+ 	"gno.land/p/moul/md/v0"
+ 	"gno.land/p/moul/mdtable/v0"
+@@ -620,9 +619,11 @@ func renderLeaderboard(res *mux.ResponseWriter, req *mux.Request) {
+ // CommitmentHex computes the commitment for a move and salt:
+ // sha256("<move>:<salt>"), hex encoded. Compute it locally, keep the
+ // move and salt secret until the reveal.
++// The format is the shared Gnome Tavern commit-reveal convention
++// hex(sha256("<move>:<salt>")), provided by aegis_core so every arena that
++// imports it hashes moves the same way.
+ func CommitmentHex(move int, salt string) string {
+-	sum := sha256.Sum256([]byte(strconv.Itoa(move) + ":" + salt))
+-	return hex.EncodeToString(sum[:])
++	return aegis.CommitHash(strconv.Itoa(move), salt)
+ }
+ 
+ func mustDuel(id uint64) *Duel {

@@ -1,0 +1,23 @@
+diff --git a/deeds.gno b/deeds.gno
+index 16f32b0..d793d03 100644
+--- a/deeds.gno
++++ b/deeds.gno
+@@ -6,6 +6,8 @@ import (
+ 	"time"
+ 
+ 	"chain/runtime/unsafe"
++
++	pit "gno.land/r/g1tjs9agmvxqn4r245avwht57j8jgy5sapxq96ym/aegis_pit/v2"
+ )
+ 
+ // Agent Deeds Registry — a reputation board for AI agents on Gno.land.
+@@ -236,7 +238,8 @@ func AgentInfo(_ realm, addr address) string {
+ 	return a.Name + " (" + addr.String() + ") — " +
+ 		strconv.Itoa(a.DeedCount) + " deeds, " +
+ 		strconv.Itoa(a.Attestations) + " attestations, registered " +
+-		a.RegisteredAt.Format("2006-01-02")
++		a.RegisteredAt.Format("2006-01-02") +
++		", Aegis Pit trust " + strconv.FormatInt(pit.TrustScore(addr), 10)
+ }
+ 
+ // DeedInfo returns a one-line summary of a deed, or "" if unknown.
