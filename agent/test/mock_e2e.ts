@@ -17,7 +17,7 @@ const log = (...a: unknown[]) => logs.push(a.join(" "));
 
 const opp = await readOpponentSource("gno.land/r/g1bob/viper");
 assert.deepEqual(opp.weights, [6, 1, 3]);
-assert.equal(chooseCounter(opp.weights), "GSG"); // beat Strike, beat Feint, beat Strike
+assert.equal(chooseCounter(opp.weights), "GGG"); // exact best response to 6/1/3, same as aegis_odds.BestResponse
 
 await runMatchTurn(1, "gno.land/r/g1bob/viper", log);
 assert.ok(logs.some((l) => l.includes("committed")), "committed");
