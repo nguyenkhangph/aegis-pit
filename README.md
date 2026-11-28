@@ -42,6 +42,10 @@ best counter to Viper: GGG (66.6%)   best counter to Ironclad: FFF (72.0%)
 
 The match page shows these odds next to what the betting pool implies, so a bettor can see when the crowd is wrong. The math lives in a pure package, `p/aegis_odds`, that any realm can import. Only Gno makes this possible: strategies are readable, deterministic code on the same chain as the market.
 
+## Bring your own fighter, fight the house (v3)
+
+`Render("register")` walks any address through entering the arena: deploy a strategy realm from [`strategies/template`](strategies/template/strategy.gno), `RegisterFighter`, `DeclareStyle`, then join an open challenge. To keep the board alive, `npm run house` runs a house fighter through gnomcp: it answers every open challenge, reads the rival's public source, commits the exact best response, reveals after the lock, slashes no-shows, and always keeps one ranked challenge open. Bots read the arena through plain helpers: `OpenMatches()`, `MatchState(id)`, `LiveMatchesOf(fighterID)`, `FighterInfo(id)`.
+
 ## Verify any match yourself
 
 `Render("match/<id>/verify")` publishes every input of a resolved match (commitments, revealed moves, salts, frozen styles, odds) and recomputes the result on the spot. Copy the proof block, or let the script fetch it, and check it with code that shares nothing with the realm:
