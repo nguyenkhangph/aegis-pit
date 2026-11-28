@@ -7,6 +7,7 @@
     "preflight": "tsx preflight.ts",
     "worker": "tsx worker.ts",
     "breaker": "tsx breaker_demo.ts",
+    "house": "tsx house.ts",
     "typecheck": "tsc --noEmit",
     "test": "tsx test/mock_e2e.ts"
   },
