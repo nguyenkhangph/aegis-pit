@@ -5,6 +5,7 @@ import (
 	"strconv"
 
 	core "gno.land/p/aegispit/aegis_core"
+	odds "gno.land/p/aegispit/aegis_odds"
 )
 
 // All visuals are generated on-chain and embedded as data-URI images,
@@ -110,6 +111,10 @@ func matchCardSVG(m *Match) string {
 		}
 		body += text(240, 134, 13, cRed, "middle", w)
 	}
+	if m.B != 0 {
+		body += text(20, 160, 12, cMuted, "start", "style odds  "+odds.Pct(m.OddsA)+" · draw "+odds.Pct(m.OddsDraw)+" · "+odds.Pct(m.OddsB))
+		return svgImage("match "+itoa(m.ID), body, 480, 172)
+	}
 	return svgImage("match "+itoa(m.ID), body, 480, 150)
 }
 
@@ -154,4 +159,16 @@ func upper(s string) string {
 		out += string(r)
 	}
 	return out
+}
+
+// oddsBarSVG draws win / draw / win as one stacked bar.
+func oddsBarSVG(nameA, nameB string, a, d, b int) string {
+	const w = 460
+	wa := w * a / odds.BPS
+	wd := w * d / odds.BPS
+	body := rect(10, 30, w, 18, cTeal) + rect(10, 30, wa, 18, cGold) + rect(10+wa, 30, wd, 18, cMuted)
+	body += text(10, 20, 13, cGold, "start", nameA+" "+odds.Pct(a))
+	body += text(10+w, 20, 13, cTeal, "end", odds.Pct(b)+" "+nameB)
+	body += text(10+w/2, 68, 11, cMuted, "middle", "draw "+odds.Pct(d)+" · priced from public styles, no oracle")
+	return svgImage("odds", body, 480, 80)
 }

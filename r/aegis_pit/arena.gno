@@ -4,6 +4,7 @@ import (
 	"strconv"
 
 	core "gno.land/p/aegispit/aegis_core"
+	odds "gno.land/p/aegispit/aegis_odds"
 	"gno.land/p/nt/avl/v0"
 	"gno.land/p/nt/grc20/v0"
 	"gno.land/p/nt/seqid/v0"
@@ -88,6 +89,7 @@ type Fighter struct {
 	Draws    int
 	Forfeits int
 	Badges   []string
+	Style    odds.Style // declared move weights, must match Weights() in PkgPath
 }
 
 func getFighter(id int) *Fighter {
@@ -118,9 +120,26 @@ func RegisterFighter(cur realm, name, pkgPath string, backerSupply int64) int {
 		panic("aegis: " + err.Error())
 	}
 	l := &BackerLedger{Symbol: symbol, Supply: backerSupply, token: tok, ledger: led, debt: avl.NewTree()}
-	f := &Fighter{ID: nFighters, Name: name, PkgPath: pkgPath, Owner: owner, Backers: l}
+	f := &Fighter{ID: nFighters, Name: name, PkgPath: pkgPath, Owner: owner, Backers: l, Style: odds.Even}
 	fighters.Set(key(f.ID), f)
 	return f.ID
+}
+
+// DeclareStyle publishes the fighter's Strike/Guard/Feint weights. They must
+// equal Weights() in the fighter's public source (PkgPath): anyone can compare
+// the two on the fighters page. The arena uses them to price every match it
+// joins, with no oracle. Odds are frozen when a match locks, so changing the
+// style later never rewrites a price someone already bet on.
+func DeclareStyle(cur realm, fighterID, strike, guard, feint int) {
+	f := getFighter(fighterID)
+	if caller(cur) != f.Owner {
+		panic("aegis: only the owner can declare the style")
+	}
+	st := odds.Style{Strike: strike, Guard: guard, Feint: feint}
+	if msg := st.Validate(); msg != "" {
+		panic(msg)
+	}
+	f.Style = st
 }
 
 // SetFighterAgent authorizes an AI agent key (e.g. a gnomcp session) to commit/reveal.
@@ -199,6 +218,13 @@ type Match struct {
 	CommitB        string
 	MovesA         string
 	MovesB         string
+	SaltA          string // published at reveal so anyone can recompute the commitment
+	SaltB          string
+	StyleA         odds.Style // styles frozen when the match locked
+	StyleB         odds.Style
+	OddsA          int // bps chance A wins, priced from the frozen styles
+	OddsDraw       int
+	OddsB          int
 	Status         string
 	Winner         int // 0 draw, 1 = A, 2 = B
 	betsA          *avl.Tree
@@ -266,6 +292,8 @@ func JoinMatch(cur realm, matchID, fighterID int) {
 		panic("aegis: cannot fight yourself")
 	}
 	m.B = fighterID
+	m.StyleA, m.StyleB = fa.Style, fb.Style
+	m.OddsA, m.OddsDraw, m.OddsB = odds.Odds(fa.Style, fb.Style)
 	m.Status = StatusLive
 	m.CommitDeadline = height() + CommitWindow
 	m.RevealDeadline = m.CommitDeadline + RevealWindow
@@ -357,12 +385,12 @@ func Reveal(cur realm, matchID int, moves, salt string) {
 		if err := core.VerifyReveal(m.CommitA, moves, salt); err != nil {
 			panic(err.Error())
 		}
-		m.MovesA = moves
+		m.MovesA, m.SaltA = moves, salt
 	case getFighter(m.B).controls(who) && m.MovesB == "":
 		if err := core.VerifyReveal(m.CommitB, moves, salt); err != nil {
 			panic(err.Error())
 		}
-		m.MovesB = moves
+		m.MovesB, m.SaltB = moves, salt
 	default:
 		panic("aegis: nothing to reveal for caller")
 	}

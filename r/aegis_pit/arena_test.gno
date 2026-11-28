@@ -18,7 +18,7 @@ var (
 	agentK  = testutils.TestAddress("agent")  // AI agent key
 	hacker  = testutils.TestAddress("hacker") // injected recipient
 	tavern  = testutils.TestAddress("tavern") // allowed recipient
-	pkgAddr = chain.PackageAddress("gno.land/r/aegispit/aegis_pit/v2")
+	pkgAddr = chain.PackageAddress("gno.land/r/aegispit/aegis_pit/v3")
 )
 
 func setupFighters(cur realm) (int, int) {
@@ -287,4 +287,64 @@ func TestRenderRoutes(cur realm, t *testing.T) {
 	uassert.True(t, strings.Contains(Render("exit"), "EmergencyWithdraw"))
 	uassert.True(t, strings.Contains(Render("nope"), "404"))
 	uassert.True(t, strings.Contains(Render("match/999"), "404"))
+}
+
+func TestOddsAndVerify(cur realm, t *testing.T) {
+	fa, fb := setupFighters(cur)
+
+	// only the owner can declare a style, and it must be valid
+	testing.SetRealm(testing.NewUserRealm(bob))
+	uassert.AbortsContains(t, cur, "only the owner", func() {
+		DeclareStyle(cross(cur), fa, 2, 6, 2)
+	})
+	testing.SetRealm(testing.NewUserRealm(alice))
+	uassert.AbortsContains(t, cur, "at least one weight", func() {
+		DeclareStyle(cross(cur), fa, 0, 0, 0)
+	})
+	testing.SetRealm(testing.NewUserRealm(alice))
+	DeclareStyle(cross(cur), fa, 2, 6, 2)
+	testing.SetRealm(testing.NewUserRealm(bob))
+	DeclareStyle(cross(cur), fb, 6, 1, 3)
+
+	testing.SetRealm(testing.NewUserRealm(alice))
+	testing.SetOriginSend(chain.Coins{{"ugnot", 1000}})
+	mid := CreateMatch(cross(cur), fa, true)
+	testing.SetRealm(testing.NewUserRealm(bob))
+	testing.SetOriginSend(chain.Coins{{"ugnot", 1000}})
+	JoinMatch(cross(cur), mid, fb)
+	testing.SetOriginSend(chain.Coins{})
+
+	m := getMatch(mid)
+	uassert.Equal(t, 10000, m.OddsA+m.OddsDraw+m.OddsB)
+	uassert.True(t, m.OddsA > m.OddsB, "guard-heavy Ironclad should be favoured against striker Viper")
+
+	// odds are frozen at lock: a later style change does not reprice the match
+	before := m.OddsA
+	testing.SetRealm(testing.NewUserRealm(bob))
+	DeclareStyle(cross(cur), fb, 1, 1, 1)
+	uassert.Equal(t, before, getMatch(mid).OddsA)
+
+	page := Render("match/" + itoa(mid))
+	uassert.True(t, strings.Contains(page, "Odds without an oracle"), "match page shows odds")
+	uassert.True(t, strings.Contains(page, "Best counter-plan"), "match page shows counter-plans")
+
+	testing.SetRealm(testing.NewUserRealm(alice))
+	CommitMove(cross(cur), mid, core.CommitHash("GSG", "alice-salt-2"))
+	testing.SetRealm(testing.NewUserRealm(bob))
+	CommitMove(cross(cur), mid, core.CommitHash("SFG", "bob-salt-222"))
+	uassert.True(t, strings.Contains(Render("match/"+itoa(mid)+"/verify"), "not resolved yet"), "verify waits for reveals")
+
+	testing.SkipHeights(CommitWindow + 1)
+	testing.SetRealm(testing.NewUserRealm(alice))
+	Reveal(cross(cur), mid, "GSG", "alice-salt-2")
+	testing.SetRealm(testing.NewUserRealm(bob))
+	Reveal(cross(cur), mid, "SFG", "bob-salt-222")
+
+	v := Render("match/" + itoa(mid) + "/verify")
+	uassert.True(t, strings.Contains(v, "matches the stored result"), "recomputed winner equals stored winner")
+	uassert.True(t, strings.Contains(v, "aegis-proof v1"), "proof block present")
+	uassert.True(t, strings.Contains(v, "saltA=alice-salt-2"), "salts are published")
+	uassert.True(t, strings.Contains(v, "styleA=2/6/2"), "frozen styles are published")
+	uassert.False(t, strings.Contains(v, "❌"), "every commitment checks out")
+	uassert.True(t, strings.Contains(Render("fighters"), "2/6/2"), "fighters page lists styles")
 }
