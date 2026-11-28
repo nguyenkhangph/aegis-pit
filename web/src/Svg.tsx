@@ -1,7 +1,7 @@
 import { START_HP, type Match, type Sim } from "./engine";
 
-const C = { bg: "#14110f", panel: "#221c17", gold: "#e8b44a", red: "#d9534f", teal: "#3fb6a8", text: "#f3e9dc", muted: "#9c8f80" };
-const mono = "JetBrains Mono, ui-monospace, monospace";
+const C = { bg: "#211c3b", panel: "#2f2852", gold: "#f5a524", red: "#ff5b4f", teal: "#29c6bd", text: "#f1e6d0", muted: "#a9a2bf" };
+const mono = "'IBM Plex Mono', ui-monospace, monospace";
 
 function HpBar({ x, y, w, hp, fill }: { x: number; y: number; w: number; hp: number; fill: string }) {
   return (
@@ -61,7 +61,7 @@ export function Badge({ name }: { name: string }) {
 export function Shield({ size = 40 }: { size?: number }) {
   return (
     <svg viewBox="0 0 64 64" width={size} height={size} aria-hidden>
-      <path d="M32 6 54 15v17c0 13-9.3 21.5-22 26C19.3 53.5 10 45 10 32V15z" fill="#1b1612" stroke={C.gold} strokeWidth={3.5} />
+      <path d="M32 6 54 15v17c0 13-9.3 21.5-22 26C19.3 53.5 10 45 10 32V15z" fill="#211c3b" stroke={C.gold} strokeWidth={3.5} />
       <path d="M23 41 41 23M23 23l18 18" stroke={C.teal} strokeWidth={4} strokeLinecap="round" />
     </svg>
   );

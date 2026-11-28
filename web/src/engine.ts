@@ -89,7 +89,7 @@ export type Actor = (typeof ACTORS)[number];
 export const REALM = "gno.land/r/g1tjs9agmvxqn4r245avwht57j8jgy5sapxq96ym/aegis_pit/v2";
 
 export class Sim {
-  height = 1_204_330;
+  height = 1;
   fighters: Fighter[] = [];
   matches: Match[] = [];
   boxes: Box[] = [];

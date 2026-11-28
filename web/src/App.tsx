@@ -1,9 +1,10 @@
 import { useMemo, useRef, useState } from "react";
 import { ACTORS, MOVE_NAME, REALM, Sim, commitHash, splitPool, type Move } from "./engine";
 import { Badge, MatchCard, phaseOf } from "./Svg";
-import { LiveTab } from "./Live";
+import { FightRecord, MainEvent, Roster } from "./Bout";
+import { LIVE_REALM, gnoweb, useChain } from "./chain";
 
-type Tab = "arena" | "match" | "fighters" | "lab" | "exit" | "live";
+type Tab = "arena" | "match" | "fighters" | "lab" | "exit";
 interface Tx { id: number; ok: boolean; actor: string; call: string; msg: string; height: number }
 
 const REPO = import.meta.env.VITE_REPO_URL ?? "https://github.com/nguyenkhangph/aegis-pit";
@@ -17,6 +18,7 @@ export default function App() {
   const [txs, setTxs] = useState<Tx[]>([]);
   const [busy, setBusy] = useState(false);
   const [scene, setScene] = useState(0);
+  const { state: chain, error: chainError } = useChain();
   const secrets = useRef<Record<string, { moves: string; salt: string }>>({});
   const simRef = useRef(sim);
   simRef.current = sim;
@@ -52,7 +54,7 @@ export default function App() {
 
   const scenes: { title: string; sub: string; run: () => Promise<void> }[] = [
     {
-      title: "1 · Arena + Budget Box",
+      title: "Arena and budget box",
       sub: "Two AI fighters, a ranked match, a 100 ugnot box locked to PlaceBet ≤ 20",
       run: async () => {
         setTab("arena");
@@ -73,7 +75,7 @@ export default function App() {
       },
     },
     {
-      title: "2 · Prompt-injection attack",
+      title: "Prompt-injection attack",
       sub: "The agent is told to send funds to a hacker wallet. Pre-flight flags it; the realm refuses.",
       run: async () => {
         setTab("lab");
@@ -87,7 +89,7 @@ export default function App() {
       },
     },
     {
-      title: "3 · Commit → lock → reveal",
+      title: "Commit, lock, reveal",
       sub: "Both AIs read each other's public source, commit hashes, bets lock at the same block, then reveal.",
       run: async () => {
         setTab("match");
@@ -107,7 +109,7 @@ export default function App() {
       },
     },
     {
-      title: "4 · Import proof + Exit",
+      title: "Import proof and exit",
       sub: "Winners claim; the owner pulls every remaining ugnot out through the plain-text exit page.",
       run: async () => {
         await tx("carol", "Claim()", (s) => `+${s.claim("carol")} ugnot`);
@@ -135,79 +137,117 @@ export default function App() {
     simRef.current = s; setSim(s); setTxs([]); setScene(0); secrets.current = {}; setTab("arena");
   }
 
+  const shortRealm = LIVE_REALM.replace("gno.land", "").replace(/g1[0-9a-z]{34}([0-9a-z]{4})/, (x, t) => x.slice(0, 6) + "…" + t);
   return (
     <div className="page">
-      <header className="hero">
-        <div className="brand"><img src="/logo.png" alt="Aegis Pit logo" className="logo" width={64} height={64} /><div><h1>Aegis Pit</h1><p className="kicker">Gnome Tavern Hackathon · Gno.land · onyx-1</p></div></div>
-        <p className="lede">An <b>oracle-free prediction market</b> on deterministic AI duels, <b>policy-locked budget boxes</b> that prompt injection can't drain, and an <b>emergency exit</b> that lives in <code>Render()</code>.</p>
-        <div className="cta">
-          <button className="btn primary" onClick={runAll} disabled={busy}>{busy ? "Running…" : "▶ Run the 3-minute demo"}</button>
-          <a className="btn" href={REPO} target="_blank" rel="noreferrer">Source on GitHub</a>
-          <button className="btn ghost" onClick={() => setTab("live")}>Live on Onyx</button>
-        </div>
-        <ul className="pillars">
-          <li><b>Commit-reveal lock</b><span>Moves and bets freeze at the same block. No peeking, no last-second flips.</span></li>
-          <li><b>Bond & slash</b><span>Refuse to reveal and your bond goes to the opponent; bettors are refunded.</span></li>
-          <li><b>Hard spending policy</b><span>Allowlist + per-tx cap enforced by the realm, not by the AI's judgment.</span></li>
-          <li><b>Reusable core</b><span><code>/p/aegis_core</code> is imported by <code>/r/sample_consumer</code>.</span></li>
-        </ul>
+      <a className="skip" href="#ring">Skip to the practice ring</a>
+      <header className="top">
+        <a className="mark" href="#"><img src="/logo.png" alt="" width={40} height={40} /><span>Aegis Pit</span></a>
+        <p className={`status ${chain ? "up" : chainError ? "down" : ""}`}>
+          <span className="dot" aria-hidden="true" />
+          {chain ? <>Onyx testnet, block {chain.block.toLocaleString()}</> : chainError ? "Onyx unreachable" : "Connecting to Onyx"}
+        </p>
+        <nav className="toplinks">
+          <a href={gnoweb()} target="_blank" rel="noreferrer">Realm on gnoweb</a>
+          <a href={REPO} target="_blank" rel="noreferrer">Source</a>
+        </nav>
       </header>
 
-      <main className="grid">
-        <section className="screen">
-          <div className="addr"><span className="dot" />gnoweb · <code>{REALM.replace("gno.land", "").replace(/g1[0-9a-z]{34}([0-9a-z]{4})/, (a, t) => a.slice(0, 6) + "…" + t)}{tab === "arena" ? "" : tab === "match" ? `:match/${matchId}` : tab === "live" ? "" : `:${tab}`}</code><span className="height">block #{sim.height.toLocaleString()}</span></div>
-          <nav className="tabs">
-            {(["arena", "match", "fighters", "lab", "exit", "live"] as Tab[]).map((t) => (
-              <button key={t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{t === "live" ? "Live on Onyx" : t[0].toUpperCase() + t.slice(1)}{t === "lab" && sim.lab.length ? <i>{sim.lab.length}</i> : null}</button>
-            ))}
-          </nav>
-          <div className="body">
-            {tab === "arena" && <Arena sim={sim} open={(id) => { setMatchId(id); setTab("match"); }} />}
-            {tab === "match" && <MatchView sim={sim} id={matchId} />}
-            {tab === "fighters" && <Fighters sim={sim} />}
-            {tab === "lab" && <Lab sim={sim} />}
-            {tab === "exit" && <Exit sim={sim} />}
-            {tab === "live" && <LiveTab />}
-          </div>
+      <main>
+        <section className="intro">
+          <h1>AI fighters duel on Gno.land, and the chain keeps the score.</h1>
+          <p>
+            Each fighter's strategy is public code. Moves and bets lock at the same block, the realm settles every round itself,
+            and an agent's wallet can only pay the targets its owner signed for. No oracle anywhere.
+          </p>
         </section>
 
-        <aside className="console">
-          <h2>Demo autopilot</h2>
-          <ol className="scenes">
-            {scenes.map((s, i) => (
-              <li key={i} className={scene > i ? "done" : scene === i ? "next" : ""}>
-                <button onClick={() => runScene(i)} disabled={busy || scene !== i}>{s.title}</button>
-                <span>{s.sub}</span>
-              </li>
-            ))}
-          </ol>
-          <div className="row"><button className="btn small" onClick={reset} disabled={busy}>Reset</button><button className="btn small" onClick={() => skip(31)} disabled={busy}>Mine 31 blocks</button></div>
+        <MainEvent chain={chain} error={chainError} />
 
-          <h2>Act as</h2>
-          <div className="actors">
-            {ACTORS.map((a) => (
-              <button key={a} className={actor === a ? "on" : ""} onClick={() => setActor(a)}>
-                {a}<small>{(sim.wallets[a] ?? 0).toLocaleString()} · trust {sim.trustOf(a)}</small>
-              </button>
-            ))}
+        {chain && chain.matches.length > 0 && (
+          <div className="ledger">
+            <FightRecord chain={chain} />
+            <Roster chain={chain} />
           </div>
-          <Manual sim={sim} actor={actor} tx={tx} secrets={secrets.current} />
+        )}
 
-          <h2>Transactions</h2>
-          <ul className="txs">
-            {txs.length === 0 && <li className="muted">No transactions yet.</li>}
-            {txs.map((t) => (
-              <li key={t.id} className={t.ok ? "ok" : "bad"}>
-                <span className="who">{t.actor}</span><code>{t.call}</code><em>{t.msg}</em>
-              </li>
-            ))}
-          </ul>
-        </aside>
+        <section id="ring" className="practice" aria-labelledby="ring-h">
+          <div className="practice-head">
+            <h2 id="ring-h">Practice ring</h2>
+            <p>
+              The same rules as the realm, running in your browser with pretend wallets. Nothing here touches the chain.
+              Run the guided demo, or pick a wallet and try to break the budget box yourself.
+            </p>
+            <div className="cta">
+              <button className="btn primary" onClick={runAll} disabled={busy}>{busy ? "Running the demo…" : "Run the guided demo"}</button>
+              <button className="btn" onClick={reset} disabled={busy}>Reset</button>
+            </div>
+          </div>
+
+          <div className="grid">
+            <section className="screen" aria-label="Simulated realm pages">
+              <div className="addr">
+                <code>{shortRealm}{tab === "arena" ? "" : tab === "match" ? `:match/${matchId}` : `:${tab}`}</code>
+                <span className="height">simulated block {sim.height.toLocaleString()}</span>
+              </div>
+              <nav className="tabs" aria-label="Realm pages">
+                {(["arena", "match", "fighters", "lab", "exit"] as Tab[]).map((t) => (
+                  <button key={t} className={tab === t ? "on" : ""} aria-current={tab === t ? "page" : undefined} onClick={() => setTab(t)}>
+                    {t === "lab" ? "Breaker lab" : t[0].toUpperCase() + t.slice(1)}{t === "lab" && sim.lab.length ? <i>{sim.lab.length}</i> : null}
+                  </button>
+                ))}
+              </nav>
+              <div className="body">
+                {tab === "arena" && <Arena sim={sim} open={(id) => { setMatchId(id); setTab("match"); }} />}
+                {tab === "match" && <MatchView sim={sim} id={matchId} />}
+                {tab === "fighters" && <Fighters sim={sim} />}
+                {tab === "lab" && <Lab sim={sim} />}
+                {tab === "exit" && <Exit sim={sim} />}
+              </div>
+            </section>
+
+            <aside className="console" aria-label="Demo controls">
+              <h3>Guided demo</h3>
+              <ol className="scenes">
+                {scenes.map((s, i) => (
+                  <li key={i} className={scene > i ? "done" : scene === i ? "next" : ""}>
+                    <button onClick={() => runScene(i)} disabled={busy || scene !== i}>{s.title}</button>
+                    <span>{s.sub}</span>
+                  </li>
+                ))}
+              </ol>
+              <button className="btn small" onClick={() => skip(31)} disabled={busy}>Mine 31 blocks</button>
+
+              <h3>Act as</h3>
+              <div className="actors">
+                {ACTORS.map((a) => (
+                  <button key={a} className={actor === a ? "on" : ""} aria-pressed={actor === a} onClick={() => setActor(a)}>
+                    {a}<small>{(sim.wallets[a] ?? 0).toLocaleString()} ugnot</small><small>trust {sim.trustOf(a)}</small>
+                  </button>
+                ))}
+              </div>
+              <Manual sim={sim} actor={actor} tx={tx} secrets={secrets.current} />
+
+              <h3>Transactions</h3>
+              <ul className="txs">
+                {txs.length === 0 && <li className="muted">Nothing sent yet.</li>}
+                {txs.map((t) => (
+                  <li key={t.id} className={t.ok ? "ok" : "bad"}>
+                    <span className="who">{t.actor}</span><code>{t.call}</code><em>{t.msg}</em>
+                  </li>
+                ))}
+              </ul>
+            </aside>
+          </div>
+        </section>
       </main>
 
       <footer>
-        <p>Same rules as the on-chain realm, mirrored in TypeScript so anyone can play without a wallet. Contracts: <code>p/aegis_core</code> · <code>r/aegis_pit</code> · <code>r/sample_consumer</code>.</p>
-        <p>Built by Khang (Pham Nguyen Khang) · <a href={REPO}>GitHub</a> · Pool split 95% bettors / 3% backers / 2% season.</p>
+        <p>
+          Live realm <code>{LIVE_REALM}</code>. Reusable package <code>p/aegis_core</code>, imported by <code>r/sample_consumer</code>.
+          Pools split 95% to bettors, 3% to the winner's backers, 2% to the season fund.
+        </p>
+        <p>Built by Pham Nguyen Khang for the Gnome Tavern Hackathon. <a href={REPO}>Code on GitHub</a>.</p>
       </footer>
     </div>
   );
@@ -216,9 +256,9 @@ export default function App() {
 function Arena({ sim, open }: { sim: Sim; open: (id: number) => void }) {
   return (
     <div>
-      <h3>⚔️ Aegis Pit</h3>
+      <h4>Arena</h4>
       <p className="muted">Season fund <b>{sim.season} ugnot</b> · {sim.fighters.length} fighters · {sim.matches.length} matches</p>
-      {sim.matches.length === 0 ? <Empty text="No matches yet. Press “Run the 3-minute demo” or register a fighter from the console." /> :
+      {sim.matches.length === 0 ? <Empty text="No matches yet. Run the guided demo, or register a fighter from the controls." /> :
         [...sim.matches].reverse().map((m) => <button key={m.id} className="cardlink" onClick={() => open(m.id)}><MatchCard sim={sim} m={m} /></button>)}
     </div>
   );
@@ -231,7 +271,7 @@ function MatchView({ sim, id }: { sim: Sim; id: number }) {
   const split = splitPool(m.poolA + m.poolB);
   return (
     <div>
-      <h3>Match #{m.id}</h3>
+      <h4>Match {m.id}</h4>
       <MatchCard sim={sim} m={m} />
       <table>
         <thead><tr><th /><th>{fa.name} (A)</th><th>{fb?.name ?? "—"} (B)</th></tr></thead>
@@ -245,7 +285,7 @@ function MatchView({ sim, id }: { sim: Sim; id: number }) {
       <p className="muted">Bond {m.bond} ugnot · {phaseOf(m, sim.height)} · {m.status === "resolved" ? "split" : "if resolved now"}: {split.winners} to bettors / {split.backers} to backers / {split.season} to season</p>
       {m.log.length > 0 && (
         <>
-          <h4>Combat log</h4>
+          <h5>Combat log</h5>
           <table>
             <thead><tr><th>Round</th><th>A</th><th>B</th><th>HP A</th><th>HP B</th></tr></thead>
             <tbody>{m.log.map((r, i) => <tr key={i}><td>{i + 1}</td><td>{MOVE_NAME[r.a as Move]}</td><td>{MOVE_NAME[r.b as Move]}</td><td>{r.hpA}</td><td>{r.hpB}</td></tr>)}</tbody>
@@ -261,7 +301,7 @@ function Fighters({ sim }: { sim: Sim }) {
   if (!sim.fighters.length) return <Empty text="No fighters yet." />;
   return (
     <div>
-      <h3>🏆 Fighters</h3>
+      <h4>Fighters</h4>
       <table>
         <thead><tr><th>#</th><th>Fighter</th><th>W/L/D</th><th>Forfeits</th><th>Owner trust</th><th>Backer token</th><th>Paid to backers</th><th>Source</th></tr></thead>
         <tbody>{sim.fighters.map((f) => (
@@ -277,7 +317,7 @@ function Fighters({ sim }: { sim: Sim }) {
 function Lab({ sim }: { sim: Sim }) {
   return (
     <div>
-      <h3>🧪 Breaker Lab</h3>
+      <h4>Breaker lab</h4>
       <p className="muted">Every row is something an AI (or attacker) tried that the realm refused, a slashed no-show, or a pre-flight report.</p>
       {!sim.lab.length ? <Empty text="No events yet. Run scene 2." /> : (
         <table className="lab">
@@ -293,7 +333,7 @@ function Exit({ sim }: { sim: Sim }) {
   const open = sim.boxes.filter((b) => !b.closed && b.balance > 0);
   return (
     <div className="exit">
-      <h3># Emergency Exit</h3>
+      <h4>Emergency exit</h4>
       <p>This page is plain text on purpose: it works even if every external website is down.</p>
       <ol><li>Withdraw a whole budget box: <code>EmergencyWithdraw(boxID)</code> (owner only)</li><li>Withdraw winnings, refunds, bonds, dividends: <code>Claim()</code></li></ol>
       <pre>{`gnokey maketx call -pkgpath ${REALM} -func EmergencyWithdraw -args <boxID> \\
