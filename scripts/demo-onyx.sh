@@ -13,7 +13,7 @@ CHAIN="${GNO_CHAIN_ID:-onyx-1}"
 addr() { gnokey list | grep -E "\. $1 " | grep -oE 'g1[0-9a-z]{38}' | head -1; }
 A_ADDR=$(addr "$ALICE"); B_ADDR=$(addr "$BOB"); G_ADDR=$(addr "$AGENT")
 [ -n "$A_ADDR" ] && [ -n "$B_ADDR" ] && [ -n "$G_ADDR" ] || { echo "need gnokey keys: $ALICE $BOB $AGENT"; exit 1; }
-R="gno.land/r/$A_ADDR/aegis_pit/v2"
+R="gno.land/r/$A_ADDR/aegis_pit/v3"
 
 # realm address = bech32("g", sha256("pkgPath:"+path)[:20])
 REALM_ADDR=$(python3 - "$R" <<'PY'
@@ -80,6 +80,9 @@ echo
 echo "== 1. Fighters =="
 call "$ALICE" RegisterFighter 0 "Ironclad" "gno.land/r/$A_ADDR/ironclad" 1000
 call "$BOB"   RegisterFighter 0 "Viper"    "gno.land/r/$B_ADDR/viper"    1000
+# publish the same weights as Weights() in each public strategy realm
+call "$ALICE" DeclareStyle 0 1 2 6 2
+call "$BOB"   DeclareStyle 0 2 6 1 3
 
 echo "== 2. Ranked match + budget box =="
 call "$ALICE" CreateMatch 1000 1 true
@@ -117,10 +120,12 @@ call "$BOB"   Claim 0 || true
 
 echo
 echo "Done. Open:"
-echo "  https://onyx.testnets.gno.land/r/$A_ADDR/aegis_pit/v2"
-echo "  https://onyx.testnets.gno.land/r/$A_ADDR/aegis_pit/v2:match/1"
-echo "  https://onyx.testnets.gno.land/r/$A_ADDR/aegis_pit/v2:fighters"
-echo "  https://onyx.testnets.gno.land/r/$A_ADDR/aegis_pit/v2:lab"
-echo "  https://onyx.testnets.gno.land/r/$A_ADDR/aegis_pit/v2:exit"
+echo "  https://onyx.testnets.gno.land/r/$A_ADDR/aegis_pit/v3"
+echo "  https://onyx.testnets.gno.land/r/$A_ADDR/aegis_pit/v3:match/1"
+echo "  https://onyx.testnets.gno.land/r/$A_ADDR/aegis_pit/v3:fighters"
+echo "  https://onyx.testnets.gno.land/r/$A_ADDR/aegis_pit/v3:lab"
+echo "  https://onyx.testnets.gno.land/r/$A_ADDR/aegis_pit/v3:exit"
+echo "  https://onyx.testnets.gno.land/r/$A_ADDR/aegis_pit/v3:match/1/verify"
+echo "Check it offline:  node scripts/verify.mjs 1"
 echo "Box #1 stays open for the video; close it with:"
 echo "  gnokey maketx call -pkgpath $R -func EmergencyWithdraw -args 1 -gas-fee 200000ugnot -gas-wanted 20000000 -broadcast -chainid $CHAIN -remote $RPC $ALICE"

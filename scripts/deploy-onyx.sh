@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Deploy Aegis Pit to Gno.land Onyx (onyx-1) under your address namespace.
 #   scripts/deploy-onyx.sh <owner-key> [<rival-key>]
-# owner-key deploys p/aegis_core, r/aegis_pit/v2, r/sample_consumer/v2, r/ironclad
+# owner-key deploys p/aegis_core, p/aegis_odds, r/aegis_pit/v3, r/sample_consumer/v2, r/ironclad
 # rival-key (default: bob) deploys r/viper, the second fighter's public strategy.
 # Packages already on chain (live or awaiting approval) are skipped.
 set -euo pipefail
@@ -31,7 +31,8 @@ deploy() { # dir pkgpath key
     -broadcast -chainid "$CHAIN" -remote "$REMOTE" "$3"
 }
 deploy "$TMP/p/aegis_core"         "gno.land/p/$ADDR/aegis_core"         "$KEY"
-deploy "$TMP/r/aegis_pit"          "gno.land/r/$ADDR/aegis_pit/v2"       "$KEY"
+deploy "$TMP/p/aegis_odds"         "gno.land/p/$ADDR/aegis_odds"         "$KEY"
+deploy "$TMP/r/aegis_pit"          "gno.land/r/$ADDR/aegis_pit/v3"       "$KEY"
 deploy "$TMP/r/sample_consumer"    "gno.land/r/$ADDR/sample_consumer/v2" "$KEY"
 deploy "$TMP/strategies/ironclad"  "gno.land/r/$ADDR/ironclad"           "$KEY"
 [ -n "$RADDR" ] && deploy "$TMP/strategies/viper" "gno.land/r/$RADDR/viper" "$RIVAL"
@@ -40,10 +41,10 @@ cat <<MSG
 
 Submitted. Onyx parks new packages until its approver bot (gpao) enables them,
 usually minutes, sometimes hours. Check with:
-  gnokey query vm/qpkgmeta_json -data gno.land/r/$ADDR/aegis_pit/v2 -remote $REMOTE
+  gnokey query vm/qpkgmeta_json -data gno.land/r/$ADDR/aegis_pit/v3 -remote $REMOTE
 Then:
-  https://onyx.testnets.gno.land/r/$ADDR/aegis_pit/v2
+  https://onyx.testnets.gno.land/r/$ADDR/aegis_pit/v3
   https://onyx.testnets.gno.land/r/$ADDR/ironclad   https://onyx.testnets.gno.land/r/${RADDR:-<rival>}/viper
-Vercel:  VITE_REALM_PATH=gno.land/r/$ADDR/aegis_pit/v2
-agent/.env: AEGIS_REALM=gno.land/r/$ADDR/aegis_pit/v2
+Vercel:  VITE_REALM_PATH=gno.land/r/$ADDR/aegis_pit/v3
+agent/.env: AEGIS_REALM=gno.land/r/$ADDR/aegis_pit/v3
 MSG
